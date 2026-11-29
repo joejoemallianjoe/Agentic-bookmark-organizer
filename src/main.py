@@ -9,6 +9,25 @@ import tkinter as tk
 from tkinter import filedialog
 import bookmarks_parser
 from transformers import AutoTokenizer
+from pydantic import BaseModel, Field, ValidationError
+from typing import Literal
+from bkmk import Bookmarks, Folder, Bookmark
+
+# Define the Pydantic final taxonomy model
+# Use a forward reference list["Folder"] instead of list[Folder]
+# b/c not defined yet at creation
+# Use Field for default values to ensure new empty list created
+# Because type is a reserved Python keyword, we gotta do this
+# weird workaround with type_ and making an alias
+class Folder(BaseModel):
+  name: str
+  type_: Literal["folder"] = Field(default="folder", alias="type")
+  children: list["Folder"] = Field(default_factory=list)
+
+# We have to use a subclass RootFolder b/c bkmk expects
+# A single root folder
+class RootFolder(Folder):
+  name: Literal[""]
 
 # Define our tools
 # When we define the tools, it's ideal to use type-hinting and docstrings
@@ -33,7 +52,6 @@ def organize() -> str:
     )
 
     root.destroy()
-
 
     # Handle user pressing cancel or not uploading anything
     if file_path:
@@ -140,7 +158,6 @@ def process_bookmark_data(file_path):
         if first_line != "<!DOCTYPE NETSCAPE-Bookmark-file-1>":
             raise ValueError("File failed Netscape HTML checks. Check if file is valid Netscape HTML.")
             # Check failed
-        
     try:
         return bookmarks_parser.parse(file_path)
     # Why catch Exception? bookmarks_parser doesn't have a dedicated validation feature for
@@ -250,7 +267,6 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
     prompt_token_count = len(tokenizer.encode(final_taxonomy_prompt))
     final_context_size = data_token_count + prompt_token_count + final_synthesis_budget
 
-    # Use pydantic to validate this later
     print("Synthesizing final taxonomy")
     final_taxonomy = message(
         synthesis_data + "\n---------\n" + final_taxonomy_prompt,
@@ -258,12 +274,22 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
         tools=None,
         options={
             "num_ctx": final_context_size
-        }
+        },
+        format=RootFolder.model_json_schema(by_alias=True),
+        think=True
     )
 
-    return final_taxonomy
+    py_final_taxonomy = json.loads(final_taxonomy.message.content)
+    py_final_taxonomy["children"].append({
+        "name": "Other bookmarks",
+        "type": "folder",
+        "children": []
+    })
 
-def message(message: str = None, tools=tools, think:bool = False, messages=messages, options=None) -> str:
+    return py_final_taxonomy
+
+def message(message: str = None, tools=tools, think:bool = False, messages=messages, 
+            options=None, format=None) -> str:
     if message is not None:
         messages.append({
             "role": "user",
@@ -275,7 +301,8 @@ def message(message: str = None, tools=tools, think:bool = False, messages=messa
             "model": model,
             "messages": messages,
             "tools": tools,
-            "think": think
+            "think": think,
+            "format": format
         }
 
         if options:
