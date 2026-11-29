@@ -43,8 +43,6 @@ def organize() -> str:
             return "User uploaded malformatted HTML file that does not match expected Netscape HTML format."
 
         final_taxonomy = generate_final_taxonomy(bookmark_data)
-
-        print(final_taxonomy)
     else:
         return "User cancelled importing the bookmark file"
 
@@ -239,7 +237,7 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
             }
         )
 
-        chunks.append(chunk_taxonomy)
+        chunks.append(chunk_taxonomy.message.content)
         print(f"Processed chunk {i}")
 
         i += 1
@@ -272,8 +270,6 @@ def message(message: str = None, tools=tools, think:bool = False, messages=messa
             "content": message
         })
 
-        #print(f"[User]: {message}")
-
     while True:
         params = {
             "model": model,
@@ -288,7 +284,7 @@ def message(message: str = None, tools=tools, think:bool = False, messages=messa
         response = chat(**params)
 
         if not response.message.tool_calls:
-            return response.message.content
+            return response
 
         call_tools(response.message.tool_calls)
 
