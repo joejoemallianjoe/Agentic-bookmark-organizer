@@ -1,7 +1,7 @@
 Multiple LLMs have looked at different random samples of bookmarks/bookmark folders to create various taxonomies. Synthesize these categories together into one unified, final taxonomy. Follow these rules:
 
 Rules:
-- Prioritize top-level, broad categories first, then subdivide into more specific categories if 2+ bookmarks justify that subcategory.
+- Prioritize top-level, broad categories first, then subdivide into more specific categories if many bookmarks justify that subcategory.
 Example:
 School --> broken down into subcategories High School, College
 - Prioritize merging and/or creating supercategories if categories are similar enough
@@ -9,28 +9,37 @@ Example:
 Before: Machine learning, Reinforcement learning, Deep learning
 After: (Supercategory) Machine Learning --> (subcategories) Classical Machine Learning, Reinforcement learning
 - Create new categories if needed
+- Avoid category bloat; Aim for general categories, not specific ones.
+General category: YouTube
+Specific category: Jocz productions
 
 Output only JSON following the example format:
-```
 {
-  "plan": "Move overlapping game dev categories (Unity, Scratch, Roblox) into supercategory Game development, then create subcategories Unity, Scratch, and Roblox....",
-  "taxonomy": [
+  "name": "",
+  "type": "folder",
+  "children": [
     {
       "name": "Game development",
+      "type": "folder",
       "children": [
         {
-          "name": "Unity"
+          "name": "Unity",
+          "type": "folder",
+          "children": []
         },
         {
-          "name": "Scratch"
+          "name": "Scratch",
+          "type": "folder",
+          "children": []
         },
-	{
-	  "name": "Roblox"
-	}
+        {
+          "name": "Roblox",
+          "type": "folder",
+          "children": []
+        }
       ]
     }
   ]
 }
-```
 
-Use the "plan" key-value pair to plan your taxonomy. Then, write your final taxonomy in the "taxonomy" key-value pair. Folders with no children should not have the "children" key.
+First, plan how you will make the final taxonomy. Then, write your final taxonomy complete JSON. Folders with no children should have an empty array for the "children" key.
