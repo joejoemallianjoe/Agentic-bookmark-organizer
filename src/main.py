@@ -12,6 +12,9 @@ from transformers import AutoTokenizer
 from pydantic import BaseModel, Field, ValidationError
 from typing import Literal
 from bkmk import Bookmarks, Folder, Bookmark
+from rich.tree import Tree
+from rich import print as rprint
+from rich.console import Console
 
 # Define the Pydantic final taxonomy model
 # Use a forward reference list["Folder"] instead of list[Folder]
@@ -38,6 +41,19 @@ def organize() -> str:
     Get the user's bookmark file and begins taxonomy creation process.
     """
 
+    def choice() -> str:
+        option = ""
+
+        while True:
+            option = input("[User]: ").lower()
+
+            if option not in ["/approve", "/reject", "/quit"]:
+                print("Please enter /approve, /reject, or /quit")
+            else:
+                break
+
+        return option
+
     print("[TOOL]: Prompting user for file")
 
     # Create a root to force the file opener window to go to front layer
@@ -61,6 +77,33 @@ def organize() -> str:
             return "User uploaded malformatted HTML file that does not match expected Netscape HTML format."
 
         final_taxonomy = generate_final_taxonomy(bookmark_data)
+        rich_representation = create_rich_representation(final_taxonomy)
+
+        # Get the text
+        console = Console(record=True)
+        console.print(rich_representation)
+
+        tree_string = console.export_text()
+
+        messages.append({
+            "role": "tool",
+            "tool_name": "organize",
+            "content": "Successfully generated final taxonomy.\n" + tree_string
+        })
+
+        print("[TOOL]: Successfully generated final taxonomy.")
+        rprint(rich_representation)
+        print("[TOOL]: Type /approve to approve the taxonomy, /reject to reject, and " +
+              "/quit to cancel.")
+        
+        option = choice()
+
+        if option == "/approve":
+            pass
+        elif option == "/reject":
+            return "User rejected proposed taxonomy."
+        elif option == "/quit":
+            return "User quit taxonomy generation."
     else:
         return "User cancelled importing the bookmark file"
 
@@ -71,6 +114,7 @@ def organize() -> str:
 # If you change the model, change both
 model = "qwen3.5:4b"
 tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-4B")
+keep_alive = "10m" # How long the model should stay in memory
 
 # Token budgets
 tokens_per_batch = 3000
@@ -127,6 +171,23 @@ available_functions = {
 tools = [organize]
 
 # General functions
+
+def create_rich_representation(data):
+  tree = Tree("Root")
+  to_visit = [(data, tree)]
+
+  while to_visit:
+    # Get node
+    node_data, rich_object = to_visit[0]
+
+    # Add children
+    # Create tuples of our Python object and the rich object
+    children = [(child, rich_object.add(child["name"]))
+                for child in node_data["children"]] 
+    to_visit.extend(children)
+    to_visit.pop(0)
+  
+  return tree
 
 def call_tools(tool_calls):
     for call in tool_calls:
@@ -278,7 +339,7 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
         format=RootFolder.model_json_schema(by_alias=True),
         think=True
     )
-
+    
     py_final_taxonomy = json.loads(final_taxonomy.message.content)
     py_final_taxonomy["children"].append({
         "name": "Other bookmarks",
@@ -289,7 +350,7 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
     return py_final_taxonomy
 
 def message(message: str = None, tools=tools, think:bool = False, messages=messages, 
-            options=None, format=None) -> str:
+            options=None, format=None, keep_alive=keep_alive) -> str:
     if message is not None:
         messages.append({
             "role": "user",
@@ -302,7 +363,8 @@ def message(message: str = None, tools=tools, think:bool = False, messages=messa
             "messages": messages,
             "tools": tools,
             "think": think,
-            "format": format
+            "format": format,
+            "keep_alive": keep_alive
         }
 
         if options:
