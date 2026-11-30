@@ -173,6 +173,38 @@ tools = [organize]
 
 # General functions
 
+def flatten_bookmarks(bookmark_data, include_type=True):
+    stack = deque()
+    flattened_list = []
+
+    # Append the top-level folders
+    for node in reversed(bookmark_data):
+        stack.append((node, ""))
+
+    while stack:
+        node, parent_directory = stack.pop()
+
+        current_directory = f"{parent_directory}/{node["title"]}"
+        object_dict = {"directory": current_directory}
+
+        # Due to weird browser-specific quirks, not all folders have "type": "folder", 
+        # so having the key "children" is a sufficient proxy
+        if node.get("children") is not None:
+            if include_type:
+                object_dict["type"] = "folder"
+            # Add its children to the stack
+
+            for child in reversed(node["children"]):
+                stack.append((child, current_directory))
+        elif node.get("type") == "bookmark":
+            if include_type:
+                object_dict["type"] = "bookmark"
+            object_dict["url"] = node["url"]
+
+        flattened_list.append(object_dict)
+    
+    return flattened_list
+
 def create_rich_representation(data):
   tree = Tree("Root")
   to_visit = [(data, tree)]
@@ -243,35 +275,8 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
     # and folders into one list
 
     stack = deque()
-    flattened_list = []
-
-    # Append the top-level folders
-    for node in reversed(validated_bookmark_python):
-        stack.append((node, ""))
-
-    while stack:
-        node, parent_directory = stack.pop()
-
-        current_directory = f"{parent_directory}/{node["title"]}"
-        object_dict = {
-            #"type": "other",
-            "directory": current_directory
-        }
-
-        # Due to weird browser-specific quirks, not all folders have "type": "folder", 
-        # so having the key "children" is a sufficient proxy
-        if node.get("children") is not None:
-            #object_dict["type"] = "folder"
-            # Add its children to the stack
-
-            for child in reversed(node["children"]):
-                stack.append((child, current_directory))
-        elif node.get("type") == "bookmark":
-            #object_dict["type"] = "bookmark"
-            object_dict["url"] = node["url"]
-
-        flattened_list.append(object_dict)
-
+    flattened_list = flatten_bookmarks(validated_bookmark_python, include_type=False)
+    
     print("Chunked bookmark data")
 
     # Randomly sample chunks to feed to the local LLM
@@ -374,7 +379,7 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
         f.write(final_taxonomy.message.thinking + "\n")
         f.write(final_taxonomy.done_reason)
 
-        raise ValueError("Malformed JSON")
+        raise # Pass the error up
 
 def message(message: str = None, tools=tools, think:bool = False, messages=messages, 
             options=None, format=None, keep_alive=keep_alive) -> str:
