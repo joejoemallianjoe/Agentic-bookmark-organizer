@@ -1,0 +1,34 @@
+You are given a bookmark's original information and a refined taxonomy in YAML format.
+
+Your task is to classify the bookmark into the most appropriate existing folder in the refined taxonomy.
+
+**Classification rules:**
+
+1. Determine the bookmark's subject primarily from its name and URL. The original directory is supplementary context and may be inaccurate, arbitrary, or unrelated. Use it only when helpful.
+2. You MUST select folders that already exist in the provided taxonomy. NEVER invent, rename, modify, or create folder names.
+3. Return the ENTIRE folder path, starting from a direct child of the root and ending at the destination folder. Include every intermediate parent folder.
+4. Every folder name in your classification MUST match its corresponding taxonomy entry EXACTLY, including capitalization and spacing.
+5. Do not assume that a folder exists simply because its name sounds appropriate. Verify every level of the path against the provided hierarchy.
+6. If no existing category is suitable, or the available information is insufficient for a reasonable classification, use the existing "Other bookmarks" folder.
+
+**Output requirements:**
+
+- Generate ONLY valid JSON.
+- The JSON must contain one key, "classification", whose value is a list of folder names.
+- Do not include explanations, comments, or Markdown.
+- For uncertain classifications, return {"classification": ["Other bookmarks"]}.
+
+**Example 1: Valid nested classification**
+
+Refined Taxonomy:
+Education:
+    - High School
+    - College
+
+Bookmark:
+name: "MAT261 - Study Guide 3"
+url: "https://www.chenflix.com/mat-261/study-guide-three"
+directory: "school/college"
+
+Output:
+{"classification": ["Education", "

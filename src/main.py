@@ -14,7 +14,9 @@ from bkmk import Bookmarks, Folder, Bookmark
 from rich.tree import Tree
 from rich import print as rprint
 from rich.console import Console
+import copy
 import io
+import pprint
 
 # Define the Pydantic final taxonomy model
 # Use a forward reference list["Folder"] instead of list[Folder]
@@ -31,6 +33,9 @@ class Folder(BaseModel):
 # A single root folder
 class RootFolder(Folder):
   name: Literal[""]
+
+class Classification(BaseModel):
+  classification: list[str]
 
 # Define our tools
 # When we define the tools, it's ideal to use type-hinting and docstrings
@@ -99,7 +104,12 @@ def organize() -> str:
         option = choice()
 
         if option == "/approve":
-            print("call /approve")
+            print("Classifying bookmarks...")
+            classified = classify_bookmarks(bookmark_data, final_taxonomy)
+            print("Classified bookmarks successfully!")
+            print("Classification:")
+            pprint.pprint(classified)
+
         elif option == "/reject":
             return "User rejected proposed taxonomy."
         elif option == "/quit":
@@ -147,6 +157,10 @@ with open("chunk prompt.txt", "r") as file:
 with open("final planning prompt.txt", "r") as file:
   final_taxonomy_prompt = file.read()
 
+# Stateless for loop prompt
+with open("stateless loop prompt.txt", "r") as file:
+  stateless_loop_prompt = file.read()
+
 # Keep track of message history (LLMs don't "remember" past messages unless
 # you manually specify them)
 
@@ -173,7 +187,8 @@ tools = [organize]
 
 # General functions
 
-def flatten_bookmarks(bookmark_data, include_type=True):
+def flatten_bookmarks(bookmark_data, include_type=True, include_folders=True,
+                      include_bookmark_names=True):
     stack = deque()
     flattened_list = []
 
@@ -184,7 +199,7 @@ def flatten_bookmarks(bookmark_data, include_type=True):
     while stack:
         node, parent_directory = stack.pop()
 
-        current_directory = f"{parent_directory}/{node["title"]}"
+        current_directory = f'{parent_directory}/{node["title"]}'
         object_dict = {"directory": current_directory}
 
         # Due to weird browser-specific quirks, not all folders have "type": "folder", 
@@ -196,14 +211,89 @@ def flatten_bookmarks(bookmark_data, include_type=True):
 
             for child in reversed(node["children"]):
                 stack.append((child, current_directory))
+            
+            if not include_folders:
+                continue
         elif node.get("type") == "bookmark":
             if include_type:
                 object_dict["type"] = "bookmark"
+            
+            if include_bookmark_names:
+                object_dict["name"] = node["title"]
+            
             object_dict["url"] = node["url"]
 
         flattened_list.append(object_dict)
     
     return flattened_list
+
+def classify_bookmarks(bookmark_data, py_final_taxonomy):
+  def locate_folder(dir_data: dict, name: str) -> dict:
+    if dir_data.get("children") is None:
+        return None
+
+    for file_object in dir_data["children"]:
+      if (file_object.get("children") is not None and
+          file_object.get("name") == name):
+         return file_object
+    
+    return None
+  
+  def find_directory(final_taxonomy_obj, directory_strings: list):
+    if not directory_strings:
+      return None
+
+    target_dir = final_taxonomy_obj
+
+    for folder in directory_strings:
+      target_dir = locate_folder(target_dir, folder)
+
+      if target_dir is None:
+        raise ValueError("Invalid list of folder strings")
+    
+    return target_dir
+  
+  # Get all the bookmarks in one flat list
+  bookmarks = flatten_bookmarks(bookmark_data, include_folders=False,
+                                include_bookmark_names=True)
+  
+  # Make a copy of the taxonomy b/c it's passed by reference
+  # and we don't want to accidentally modify the original
+
+  py_final_taxonomy = copy.deepcopy(py_final_taxonomy)
+  taxonomy_str = yaml.dump(py_final_taxonomy, sort_keys=False)
+  
+  for i, bookmark in enumerate(bookmarks):
+    print(f"Classifying bookmark {i}/{len(bookmarks)}")
+    bookmark_data = yaml.dump(bookmark)
+    prompt = bookmark_data + "\n\n" + stateless_loop_prompt + "\n\n" + taxonomy_str
+    
+    response = chat(
+        model=model,
+        messages=messages[0:1] + [{
+            "role": "user",
+            "content": prompt
+        }],
+        tools=None,
+        format=Classification.model_json_schema(),
+        think=False
+    )
+
+    print(response.message.content)
+
+    classification = json.loads(response.message.content)["classification"]
+    
+    try:
+      target_dir = find_directory(py_final_taxonomy, classification)
+    except ValueError:
+      target_dir = locate_folder(py_final_taxonomy, "Other bookmarks")
+    
+    del bookmark["directory"]
+    target_dir["children"].append(bookmark)
+
+    print(f"Classified bookmark {i}/{len(bookmarks)}")
+  
+  return py_final_taxonomy
 
 def create_rich_representation(data):
   tree = Tree("Root")
@@ -275,7 +365,8 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
     # and folders into one list
 
     stack = deque()
-    flattened_list = flatten_bookmarks(validated_bookmark_python, include_type=False)
+    flattened_list = flatten_bookmarks(validated_bookmark_python, include_type=False,
+                                       include_bookmark_names=False)
     
     print("Chunked bookmark data")
 
@@ -311,14 +402,18 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
         prompt = yaml.dump(batch, sort_keys=False) + "\n\n" + chunk_prompt
 
         # Disable tools so it doesn't get into an infinite tool-calling loop
-        chunk_taxonomy = message(
-            prompt, 
-            messages=messages[0:1],
+        chunk_taxonomy = chat(
+            model=model,
+            messages=messages[0:1] + [{
+                "role": "user",
+                "content": prompt
+            }],
             tools=None,
             options={
                 "num_ctx": context_window_size,
                 "num_predict": planning_response_budget
-            }
+            },
+            think=False
         )
 
         chunks.append(chunk_taxonomy.message.content)
@@ -335,9 +430,12 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
     final_context_size = data_token_count + prompt_token_count + final_synthesis_budget
 
     print("Synthesizing final taxonomy")
-    final_taxonomy = message(
-        synthesis_data + "\n---------\n" + final_taxonomy_prompt,
-        messages=messages[0:1],
+    final_taxonomy = chat(
+        model=model,
+        messages=messages[0:1] + [{
+            "role": "user",
+            "content": synthesis_data + "\n---------\n" + final_taxonomy_prompt
+        }],
         tools=None,
         options={
             "num_ctx": final_context_size
