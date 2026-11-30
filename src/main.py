@@ -507,6 +507,21 @@ def message(message: str = None, tools=tools, think:bool = False, messages=messa
 
         call_tools(response.message.tool_calls)
 
-print(greeting_message)
+def cli_loop():
+    print("Chat started! Type /quit to exit.")
+    print(greeting_message)
 
-organize()
+    while True:
+        user_input = input("[User]: ").strip()
+
+        if user_input.lower() == "/quit":
+            print("Goodbye!")
+            break
+
+        if not user_input:
+            continue
+
+        response = message(user_input)
+        print(f"\n[{model}]: {response.message.content}\n")
+
+cli_loop()
