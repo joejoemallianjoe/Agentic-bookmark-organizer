@@ -4,7 +4,6 @@ import json
 import yaml
 import random
 from collections import deque
-from bs4 import BeautifulSoup
 import tkinter as tk
 from tkinter import filedialog
 import bookmarks_parser
@@ -15,6 +14,7 @@ from bkmk import Bookmarks, Folder, Bookmark
 from rich.tree import Tree
 from rich import print as rprint
 from rich.console import Console
+import io
 
 # Define the Pydantic final taxonomy model
 # Use a forward reference list["Folder"] instead of list[Folder]
@@ -79,8 +79,8 @@ def organize() -> str:
         final_taxonomy = generate_final_taxonomy(bookmark_data)
         rich_representation = create_rich_representation(final_taxonomy)
 
-        # Get the text
-        console = Console(record=True)
+        # Get the text w/o printing it
+        console = Console(record=True, file=io.StringIO())
         console.print(rich_representation)
 
         tree_string = console.export_text()
@@ -99,7 +99,7 @@ def organize() -> str:
         option = choice()
 
         if option == "/approve":
-            pass
+            print("call /approve")
         elif option == "/reject":
             return "User rejected proposed taxonomy."
         elif option == "/quit":
@@ -120,7 +120,8 @@ keep_alive = "10m" # How long the model should stay in memory
 tokens_per_batch = 3000
 context_window_size = 8192
 planning_response_budget = 2000
-final_synthesis_budget = 2000
+final_synthesis_budget = 12000 # Give a generous budget b/c it has hit
+                              # this limit in the past when it was 2k
 
 system_prompt = (
     "You are a helpful browser bookmark assistant. You help the user organize "
@@ -340,14 +341,40 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
         think=True
     )
     
-    py_final_taxonomy = json.loads(final_taxonomy.message.content)
-    py_final_taxonomy["children"].append({
-        "name": "Other bookmarks",
-        "type": "folder",
-        "children": []
-    })
+    try:
+      py_final_taxonomy = json.loads(final_taxonomy.message.content)
+      py_final_taxonomy["children"].append({
+          "name": "Other bookmarks",
+          "type": "folder",
+          "children": []
+      })
 
-    return py_final_taxonomy
+      return py_final_taxonomy
+    except json.JSONDecodeError as e:
+      print("Ran into error trying to synthesize final taxonomy.")
+      print("Creating log files.")
+      with open("output.txt", "w", encoding="utf-8") as f:
+        print("debugging: wrote to output file")
+        f.write(final_taxonomy.message.content)
+      
+      with open("error_info.txt", "w", encoding="utf-8") as f:
+        f.write(f"Error: {e.msg} at line {e.lineno}, column {e.colno}\n")
+
+        # Grab 20 characters before and after the error position
+        start = max(0, e.pos - 20)
+        end = min(len(final_taxonomy.message.content), e.pos + 20)
+        
+        f.write(f"Prompt tokens: {final_taxonomy.prompt_eval_count}\n")
+        f.write(f"Generated tokens: {final_taxonomy.eval_count}\n")
+        f.write(f"Total prompt + generated tokens: ")
+        f.write(f"{final_taxonomy.prompt_eval_count + final_taxonomy.eval_count}\n")
+        f.write(f"Context: ...{final_taxonomy.message.content[start:end]}...\n")
+        f.write(" " * (e.pos - start + 12) + "^" + "\n\n")
+        f.write(f"Final context size: {final_context_size}\n")
+        f.write(final_taxonomy.message.thinking + "\n")
+        f.write(final_taxonomy.done_reason)
+
+        raise ValueError("Malformed JSON")
 
 def message(message: str = None, tools=tools, think:bool = False, messages=messages, 
             options=None, format=None, keep_alive=keep_alive) -> str:
