@@ -90,6 +90,10 @@ Once the local LLM has successfully generated an export file, follow these steps
 * Once it appears, hover over it and click the three dots --> **Download**:
 * You've now successfully downloaded the organized bookmarks!
 
+## Demo
+
+You can watch the video [here](https://youtu.be/YhqHG0FZ5cs).
+
 ## Roadmap
 
 - [ ] Add cross-browser export compatability
