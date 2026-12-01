@@ -66,7 +66,7 @@ time.sleep(5)
 Once everything is installed, run the application in a new code cell with:
 
 ```bash
-!python src/main.py
+%run src/main.py
 ```
 
 ### 2. **Uploading your bookmark file to Kaggle**
