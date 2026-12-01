@@ -1,54 +1,65 @@
 from ollama import chat
-from pydantic import BaseModel
 import json
 import yaml
 import random
 from collections import deque
-import tkinter as tk
-from tkinter import filedialog
 import bookmarks_parser
 from transformers import AutoTokenizer
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 from typing import Literal
-from bkmk import Bookmarks, Folder, Bookmark
+from bkmk import Bookmarks
 from rich.tree import Tree
-from rich import print as rprint
+from rich import print
 from rich.console import Console
 import copy
 import io
 import pprint
+from pathlib import Path
 
 # Define the Pydantic final taxonomy model
 # Use a forward reference list["Folder"] instead of list[Folder]
-# b/c not defined yet at creation
+# b/c Folder is not yet defined at creation
+
 # Use Field for default values to ensure new empty list created
-# Because type is a reserved Python keyword, we gotta do this
-# weird workaround with type_ and making an alias
+# Because type is a "soft keyword", we gotta do this weird weird
+# workaround with type_ and making an alias
 class Folder(BaseModel):
   name: str
   type_: Literal["folder"] = Field(default="folder", alias="type")
   children: list["Folder"] = Field(default_factory=list)
 
-# We have to use a subclass RootFolder b/c bkmk expects
-# A single root folder
+# The bookmarks_parser library outputs top-level folders in a list,
+# but the bkmk library expects a single root folder (dict) when converting
+# JSON to Netscape HTML. Thus, we enforce the bkmk library format
+# to make creating the export file easier.
 class RootFolder(Folder):
   name: Literal[""]
 
 class Classification(BaseModel):
   classification: list[str]
 
+# Exceptions
+
+class InvalidFileTypeError(ValueError):
+    """Raised when file does not have .html or .htm extension."""
+
+class BookmarkDecodeError(ValueError):
+    """Raised when there is a failure decoding Netscape HTML file."""
+
 # Define our tools
 # When we define the tools, it's ideal to use type-hinting and docstrings
-# So the agent knows what a function does when reading it off
+# for the function header so the agent knows what a function does just
+# by reading it off
 
 def organize() -> str:
     """
-    Get the user's bookmark file and begins taxonomy creation process.
+    Prompts user for bookmark file (Netscape HTML format), creates
+    a taxonomy based on what bookmarks are about, gets user approval,
+    re-organizes bookmarks using new taxonomy, and then creates an
+    export file (Netscape HTML).
     """
 
     def choice() -> str:
-        option = ""
-
         while True:
             option = input("[User]: ").lower()
 
@@ -61,70 +72,58 @@ def organize() -> str:
 
     print("[TOOL]: Prompting user for file")
 
-    # Create a root to force the file opener window to go to front layer
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes("-topmost", True)
+    print("Upload your file. Once it finishes uploading, enter the file path here: ")
+    file_path = input().strip()
 
-    file_path: str = filedialog.askopenfilename(
-        parent=root,
-        title="Select your bookmark file",
-        filetypes=[("HTML files", "*.html")]
-    )
+    try:
+        bookmark_data = parse_and_validate_bookmarks(file_path)
+    except InvalidFileTypeError:
+        return "User uploaded a file of the wrong file type; Upload a .html or .htm file."
+    except BookmarkDecodeError:
+        return "User uploaded malformed/invalid Netscape HTML."
+    except FileNotFoundError as e:
+        return f"User uploaded file {e.filename} that could not be found: {e}"
+    except OSError as e:
+        return f"Error while opening file: {e.strerror}"
+    
+    final_taxonomy = generate_final_taxonomy(bookmark_data)
+    rich_representation = create_rich_representation(final_taxonomy)
 
-    root.destroy()
+    print("[TOOL]: Successfully generated final taxonomy.")
+    console = Console(record=True, file=io.StringIO())
+    console.print(rich_representation)
 
-    # Handle user pressing cancel or not uploading anything
-    if file_path:
-        try:
-            bookmark_data = process_bookmark_data(file_path)
-        except ValueError:
-            return "User uploaded malformatted HTML file that does not match expected Netscape HTML format."
+    tree_string = console.export_text()
 
-        final_taxonomy = generate_final_taxonomy(bookmark_data)
-        rich_representation = create_rich_representation(final_taxonomy)
+    messages.append({
+        "role": "tool",
+        "tool_name": "organize",
+        "content": "Successfully generated final taxonomy.\n" + tree_string
+    })
+    print("[TOOL]: Type /approve to approve the taxonomy, /reject to reject, and " +
+          "/quit to cancel.")
 
-        # Get the text w/o printing it
-        console = Console(record=True, file=io.StringIO())
-        console.print(rich_representation)
+    option = choice()
 
-        tree_string = console.export_text()
+    if option == "/approve":
+        print("Classifying bookmarks...")
+        classified = classify_bookmarks(bookmark_data, final_taxonomy)
+        print("Classified bookmarks successfully!")
+        print("Exporting bookmarks...")
+        output_path = export_bookmarks(classified)
+        print(f"Exported bookmarks successfully to {output_path}!")
 
-        messages.append({
-            "role": "tool",
-            "tool_name": "organize",
-            "content": "Successfully generated final taxonomy.\n" + tree_string
-        })
+        return f"Successfully classified and exported bookmarks to {output_path}."
+    elif option == "/reject":
+        return "User rejected proposed taxonomy."
+    elif option == "/quit":
+        return "User quit taxonomy generation."
 
-        print("[TOOL]: Successfully generated final taxonomy.")
-        rprint(rich_representation)
-        print("[TOOL]: Type /approve to approve the taxonomy, /reject to reject, and " +
-              "/quit to cancel.")
-        
-        option = choice()
-
-        if option == "/approve":
-            print("Classifying bookmarks...")
-            classified = classify_bookmarks(bookmark_data, final_taxonomy)
-            print("Classified bookmarks successfully!")
-            print("Classification:")
-            pprint.pprint(classified)
-
-        elif option == "/reject":
-            return "User rejected proposed taxonomy."
-        elif option == "/quit":
-            return "User quit taxonomy generation."
-    else:
-        return "User cancelled importing the bookmark file"
-
-# System prompt to help give the LLM context
-# Use parenthesized string so we can output in one line but code with
-# multiple lines
-
-# If you change the model, change both
+# If you change the model, change both the model string AND
+# the string inside the tokenizer
 model = "qwen3.5:4b"
 tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-4B")
-keep_alive = "10m" # How long the model should stay in memory
+keep_alive = "10m"
 
 # Token budgets
 tokens_per_batch = 3000
@@ -140,8 +139,6 @@ system_prompt = (
     "bookmarks."
 )
 
-# Initial chatbot greeting message
-
 greeting_message = (
     f"[{model}]: Hello! I am your personal bookmark organizer assistant. Type "
     "/organize to input a bookmark file, and I will generate a proposed "
@@ -149,20 +146,14 @@ greeting_message = (
     "your files and I will call it for you!"
 )
 
-# Intermediate planning prompt for chunks
 with open("chunk prompt.txt", "r") as file:
   chunk_prompt = file.read()
 
-# Final planning prompt
 with open("final planning prompt.txt", "r") as file:
   final_taxonomy_prompt = file.read()
 
-# Stateless for loop prompt
 with open("stateless loop prompt.txt", "r") as file:
   stateless_loop_prompt = file.read()
-
-# Keep track of message history (LLMs don't "remember" past messages unless
-# you manually specify them)
 
 messages = [
     {
@@ -175,14 +166,15 @@ messages = [
     }
 ]
 
-# We need to define a tools dictionary because we cannot blindly trust that an
-# LLM will call a tool that exists
+# Define a tools dictionary that's later used to check if the tool an LLM
+# is calling actually exists because we cannot blindly trust that an LLM will
+# call something that exists
 
 available_functions = {
     "organize": organize
 }
 
-# At the same time, define a list of tools to pass in for each message
+# At the same time, define a list of tools to pass in for each message for ollama
 tools = [organize]
 
 # General functions
@@ -192,7 +184,7 @@ def flatten_bookmarks(bookmark_data, include_type=True, include_folders=True,
     stack = deque()
     flattened_list = []
 
-    # Append the top-level folders
+    # Append the top-level folders from bookmarks_parser.parse
     for node in reversed(bookmark_data):
         stack.append((node, ""))
 
@@ -202,29 +194,28 @@ def flatten_bookmarks(bookmark_data, include_type=True, include_folders=True,
         current_directory = f'{parent_directory}/{node["title"]}'
         object_dict = {"directory": current_directory}
 
-        # Due to weird browser-specific quirks, not all folders have "type": "folder", 
+        # Due to weird browser-specific quirks, not all folders have "type": "folder",
         # so having the key "children" is a sufficient proxy
         if node.get("children") is not None:
             if include_type:
                 object_dict["type"] = "folder"
-            # Add its children to the stack
 
             for child in reversed(node["children"]):
                 stack.append((child, current_directory))
-            
+
             if not include_folders:
                 continue
         elif node.get("type") == "bookmark":
             if include_type:
                 object_dict["type"] = "bookmark"
-            
+
             if include_bookmark_names:
                 object_dict["name"] = node["title"]
-            
+
             object_dict["url"] = node["url"]
 
         flattened_list.append(object_dict)
-    
+
     return flattened_list
 
 def classify_bookmarks(bookmark_data, py_final_taxonomy):
@@ -236,9 +227,9 @@ def classify_bookmarks(bookmark_data, py_final_taxonomy):
       if (file_object.get("children") is not None and
           file_object.get("name") == name):
          return file_object
-    
+
     return None
-  
+
   def find_directory(final_taxonomy_obj, directory_strings: list):
     if not directory_strings:
       return None
@@ -250,24 +241,23 @@ def classify_bookmarks(bookmark_data, py_final_taxonomy):
 
       if target_dir is None:
         raise ValueError("Invalid list of folder strings")
-    
+
     return target_dir
-  
-  # Get all the bookmarks in one flat list
+
   bookmarks = flatten_bookmarks(bookmark_data, include_folders=False,
                                 include_bookmark_names=True)
-  
+
   # Make a copy of the taxonomy b/c it's passed by reference
   # and we don't want to accidentally modify the original
 
   py_final_taxonomy = copy.deepcopy(py_final_taxonomy)
   taxonomy_str = yaml.dump(py_final_taxonomy, sort_keys=False)
-  
+
   for i, bookmark in enumerate(bookmarks):
     print(f"Classifying bookmark {i}/{len(bookmarks)}")
-    bookmark_data = yaml.dump(bookmark)
-    prompt = bookmark_data + "\n\n" + stateless_loop_prompt + "\n\n" + taxonomy_str
-    
+    bookmark_yaml = yaml.dump(bookmark)
+    prompt = bookmark_yaml + "\n\n" + stateless_loop_prompt + "\n\n" + taxonomy_str
+
     response = chat(
         model=model,
         messages=messages[0:1] + [{
@@ -276,40 +266,56 @@ def classify_bookmarks(bookmark_data, py_final_taxonomy):
         }],
         tools=None,
         format=Classification.model_json_schema(),
-        think=False
+        think=False,
+        keep_alive=keep_alive
     )
 
-    print(response.message.content)
-
     classification = json.loads(response.message.content)["classification"]
-    
+
     try:
       target_dir = find_directory(py_final_taxonomy, classification)
     except ValueError:
+      target_dir = None
+
+    # If we can't find a valid directory, fall back to "Other bookmarks"
+    # so the bookmark doesn't get left out but doesn't stall the loop
+
+    if target_dir is None:
       target_dir = locate_folder(py_final_taxonomy, "Other bookmarks")
-    
+
     del bookmark["directory"]
     target_dir["children"].append(bookmark)
 
     print(f"Classified bookmark {i}/{len(bookmarks)}")
-  
+
   return py_final_taxonomy
+
+def export_bookmarks(classified_taxonomy, output_path="organized_bookmarks.html"):
+    data = copy.deepcopy(classified_taxonomy)
+
+    bookmarks = Bookmarks.new()
+    bookmarks.root = Bookmarks.read(
+        io.StringIO(json.dumps(data)),
+        "bkmk-json"
+    ).root
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        bookmarks.write(f, "netscape-html")
+
+    return output_path
 
 def create_rich_representation(data):
   tree = Tree("Root")
   to_visit = [(data, tree)]
 
   while to_visit:
-    # Get node
     node_data, rich_object = to_visit[0]
-
-    # Add children
-    # Create tuples of our Python object and the rich object
+      
     children = [(child, rich_object.add(child["name"]))
-                for child in node_data["children"]] 
+                for child in node_data["children"]]
     to_visit.extend(children)
     to_visit.pop(0)
-  
+
   return tree
 
 def call_tools(tool_calls):
@@ -318,11 +324,9 @@ def call_tools(tool_calls):
 
         messages.append({
             "role": "assistant",
-            "content": f"Called {call.function.name} tool. Args:\n" + 
+            "content": f"Called {call.function.name} tool. Args:\n" +
                        "\n".join(f"{key}={value}" for key, value in call.function.arguments.items())
         })
-
-        # Ensure the toolcall exists
 
         if func is not None:
             result = func(**call.function.arguments)
@@ -335,44 +339,46 @@ def call_tools(tool_calls):
             "content": str(result)
         })
 
-def process_bookmark_data(file_path):
+def parse_and_validate_bookmarks(file_path):    
     with open(file_path, "r") as file:
+        file_extension = Path(file_path).suffix.lower()
+
+        if file_extension not in {".html", ".htm"}:
+            raise InvalidFileTypeError(f"Expected an HTML file, got: {file_path}")
+        
         first_line = file.readline().strip()
 
         if first_line != "<!DOCTYPE NETSCAPE-Bookmark-file-1>":
-            raise ValueError("File failed Netscape HTML checks. Check if file is valid Netscape HTML.")
-            # Check failed
+            raise BookmarkDecodeError("Could not find Netscape HTML header. " +
+                                      "Check if file is valid Netscape HTML.")
     try:
         return bookmarks_parser.parse(file_path)
-    # Why catch Exception? bookmarks_parser doesn't have a dedicated validation feature for
-    # netscape HTML, which means no dedicated exception for an invalid/malformatted HTML file.
-    # This means it could throw any number of unpredictable exceptions. We'll isolate this
+    # Why catch Exception? bookmarks_parser doesn't have a dedicated exception for a malformed
+    # file, which means it could throw any number of unpredictable exceptions. We'll isolate this
     # broad except Exception code specifically to processing data only.
     except Exception as e:
-        raise ValueError("File failed Netscape HTML checks. Check if file is valid Netscape HTML.")
+        raise BookmarkDecodeError("Error while decoding Netscape HTML. " +
+                                  "Check if file is valid Netscape HTML.") from e
 
 def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_per_batch):
     def compute_token_count(obj):
         yaml_vers = yaml.dump(obj, sort_keys=False)
         return len(tokenizer.encode(yaml_vers))
-    
-    # My original idea was to take the raw bookmark data and strip out irrelevant
-    # metadata to get a clean yaml format to feed into the LLM so its context window
-    # doesn't get flooded, but doing this still leaves 15k-20k tokens, which
-    # is far past its 4k token context window
 
-    # Thus, we need a chunking approach. First, use DFS to flatten all the bookmarks
-    # and folders into one list
+    # The original idea: Take raw Netscape bookmark data, strip out irrelevant metadata,
+    # and then convert to a clean YAML format to feed into the LLM so its context window
+    # doesn't get flooded.
+    # The problem: Doing this still leaves 15k-20k tokens left for my actual bookmarks
+    # file with 100+ bookmarks (far past 4k token window).
 
-    stack = deque()
+    # Thus, we need a chunking approach. Chunk the bookmarks up and create a taxonomy
+    # for each chunk separately. Finally, synthesize all chunk taxonomies together.
+
     flattened_list = flatten_bookmarks(validated_bookmark_python, include_type=False,
                                        include_bookmark_names=False)
-    
+
     print("Chunked bookmark data")
-
-    # Randomly sample chunks to feed to the local LLM
-
-    previous_chunk_taxonomy = None
+    
     chunks = []
     i = 1
 
@@ -386,7 +392,7 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
 
             # Edge case if a bookmark object is somehow bigger than the total batch budget
             if sample_token_count > tokens_per_batch:
-                print("Warning: Bookmark folder/object exceeded max token budget per batch. " + 
+                print("Warning: Bookmark folder/object exceeded max token budget per batch. " +
                       "Skipped bookmark folder/object.")
                 flattened_list.pop(index)
 
@@ -397,7 +403,7 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
                 batch.append(flattened_list[index])
                 flattened_list.pop(index)
                 current_total_tokens += sample_token_count
-        
+
         print(f"Processing chunk {i}...")
         prompt = yaml.dump(batch, sort_keys=False) + "\n\n" + chunk_prompt
 
@@ -413,17 +419,19 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
                 "num_ctx": context_window_size,
                 "num_predict": planning_response_budget
             },
-            think=False
+            think=False,
+            keep_alive=keep_alive
         )
 
         chunks.append(chunk_taxonomy.message.content)
         print(f"Processed chunk {i}")
 
         i += 1
+
+    # Compute number of tokens to dynamically adjust context window size
+    # at the end. This is needed to prevent truncation bugs and especially
+    # b/c the number of bookmarks is variable and thinking is enabled.
     
-    # Join all the chunks together into one string for synthesis stage
-    # Compute tokens to dynamically adjust context window size b/c it's
-    # variable
     synthesis_data = "\n======\n".join(chunks)
     data_token_count = len(tokenizer.encode(synthesis_data))
     prompt_token_count = len(tokenizer.encode(final_taxonomy_prompt))
@@ -441,9 +449,15 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
             "num_ctx": final_context_size
         },
         format=RootFolder.model_json_schema(by_alias=True),
-        think=True
+        think=True,
+        keep_alive=keep_alive
     )
-    
+
+    # Sometimes the local LLM might ultimately run into an infinite
+    # self-correction loop and then run out of tokens because thinking is
+    # enabled. This is to log what happened in case that does happen
+    # and then to pass the error up.
+
     try:
       py_final_taxonomy = json.loads(final_taxonomy.message.content)
       py_final_taxonomy["children"].append({
@@ -457,16 +471,14 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
       print("Ran into error trying to synthesize final taxonomy.")
       print("Creating log files.")
       with open("output.txt", "w", encoding="utf-8") as f:
-        print("debugging: wrote to output file")
         f.write(final_taxonomy.message.content)
-      
+
       with open("error_info.txt", "w", encoding="utf-8") as f:
         f.write(f"Error: {e.msg} at line {e.lineno}, column {e.colno}\n")
 
-        # Grab 20 characters before and after the error position
         start = max(0, e.pos - 20)
         end = min(len(final_taxonomy.message.content), e.pos + 20)
-        
+
         f.write(f"Prompt tokens: {final_taxonomy.prompt_eval_count}\n")
         f.write(f"Generated tokens: {final_taxonomy.eval_count}\n")
         f.write(f"Total prompt + generated tokens: ")
@@ -479,7 +491,7 @@ def generate_final_taxonomy(validated_bookmark_python, tokens_per_batch=tokens_p
 
         raise # Pass the error up
 
-def message(message: str = None, tools=tools, think:bool = False, messages=messages, 
+def message(message: str = None, tools=tools, think:bool = False, messages=messages,
             options=None, format=None, keep_alive=keep_alive) -> str:
     if message is not None:
         messages.append({
@@ -507,6 +519,19 @@ def message(message: str = None, tools=tools, think:bool = False, messages=messa
 
         call_tools(response.message.tool_calls)
 
+def load_llm():
+    print(f"Warming up {model}...")
+    chat(
+        model=model,
+        messages=[{
+            "role": "user",
+            "content": ""
+        }],
+        keep_alive=keep_alive,
+        think=False
+    )
+    print(f"Warmed up {model}!")
+
 def cli_loop():
     print("Chat started! Type /quit to exit.")
     print(greeting_message)
@@ -522,6 +547,10 @@ def cli_loop():
             continue
 
         response = message(user_input)
-        print(f"\n[{model}]: {response.message.content}\n")
+        print(f"[{model}]: {response.message.content}\n")
 
-cli_loop()
+def main():
+    load_llm()
+    cli_loop()
+
+main()
