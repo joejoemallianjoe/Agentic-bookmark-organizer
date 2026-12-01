@@ -85,10 +85,9 @@ When the application asks you to upload a file and paste its file path, follow t
 Once the local LLM has successfully generated an export file, follow these steps to download the export Netscape HTML file.
 * Press the triangle expander button next to **/kaggle/working** if it isn't expanded already
 ![Expanding kaggle working button](images/accessing1.png)
-* Look for a file named **organized_bookmarks.html**. If you don't see it, you may need to hit the refresh button a few times:
-![Refreshing the directory](images/accessing2.png)
+* Navigate to **Agentic-bookmark-organizer**. Click the triangle expander button
+* Look for a file named **organized_bookmarks.html**. If you don't see it, you may need to hit the refresh button next to **Agentic-bookmark-organizer** a few times
 * Once it appears, hover over it and click the three dots --> **Download**:
-![Downloading the organized bookmarks file](images/accessing3.png)
 * You've now successfully downloaded the organized bookmarks!
 
 ## Roadmap
