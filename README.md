@@ -23,20 +23,21 @@ A local LLM is hooked up to Python using the ollama library. When the Python pro
 
 ## Setup
 
-### Prerequisites
+## Prerequisites
 Make sure you have the following:
 - An [SMS-verified](https://www.kaggle.com/discussions/general/331276) [Kaggle account](https://www.kaggle.com/account/login?phase=startRegisterTab&returnUrl=%2F) for free GPU access
 - [A fresh Kaggle notebook](https://www.kaggle.com/docs/notebooks)
 
-### Installation
+## Installation
 
-1. **Prepare the Kaggle Environment**
-* Sign in to [Kaggle](https://kaggle.com) and create a **New Notebook**
-* Delete any cells inside your Kaggle notebook
-* Switch to GPU T4 X2 accelerator: Go to **Settings** --> **Accelerator** --> **GPU T4 x2**. Note that you need SMS-verification to access Kaggle GPUs. You will get 30 free GPU hours per week as a free user.
+### 1. **Prepare the Kaggle Environment**
+- Sign in to [Kaggle](https://kaggle.com) and create a **New Notebook**
+- Delete any cells inside your Kaggle notebook
+- Switch to GPU T4 X2 accelerator: Go to **Settings** --> **Accelerator** --> **GPU T4 x2**. Note that you need SMS-verification to access Kaggle GPUs. You will get 30 free GPU hours per week as a free user.
 
-2. **Clone the repository and install dependencies & local LLM**
-* In a new code cell, run:
+### 2. **Clone the repository and install dependencies & local LLM**
+In a new code cell, run:
+
 ```bash
 !git clone https://github.com/joejoemallianjoe/Agentic-bookmark-organizer
 %cd /kaggle/working/Agentic-bookmark-organizer
@@ -45,8 +46,9 @@ Make sure you have the following:
 !curl -fsSL https://ollama.com/install.sh | sh
 ```
 
-3. **Start the ollama server and install the local LLM**
-* In another code cell, run:
+### 3. **Start the ollama server and install the local LLM**
+In another code cell, run:
+
 ```python
 import subprocess, time
 
@@ -59,14 +61,15 @@ time.sleep(5)
 !ollama pull qwen3.5:4b
 ```
 
-### Running the Project
-1. **Running the main script**
+## Running the Project
+### 1. **Running the application**
 Once everything is installed, run the application in a new code cell with:
+
 ```bash
 !python src/main.py
 ```
 
-2. **Uploading files to Kaggle**
+### 2. **Uploading your bookmark file to Kaggle**
 When the application asks you to upload a file and paste its file path, follow these instructions.
 * If your right sidebar is not already open, go to **View** --> **Show sidebar**
 ![Uploading file 1](images/uploading1.png)
@@ -78,7 +81,7 @@ When the application asks you to upload a file and paste its file path, follow t
 * Hover over your file and press the **copy file path** button.![Uploading 4](images/uploading4.png)
 * You have now successfully uploaded a file and obtained its file path.
 
-3. **Accessing the export file**
+### 3. **Accessing the export file**
 Once the local LLM has successfully generated an export file, follow these steps to download the export Netscape HTML file.
 * Press the triangle expander button next to **/kaggle/working** if it isn't expanded already
 ![Expanding kaggle working button](images/accessing1.png)
