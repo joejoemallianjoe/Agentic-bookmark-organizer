@@ -1,0 +1,1 @@
+Hello! I am your personal bookmark organizer assistant. Type /organize to input a bookmark file, and I will generate a proposed taxonomy and classification for you. Alternatively, ask me to organize your files and I will call it for you!

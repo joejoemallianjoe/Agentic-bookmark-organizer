@@ -132,27 +132,19 @@ planning_response_budget = 2000
 final_synthesis_budget = 12000 # Give a generous budget b/c it has hit
                               # this limit in the past when it was 2k
 
-system_prompt = (
-    "You are a helpful browser bookmark assistant. You help the user organize "
-    "their browser bookmarks. Your task is to develop a logical, clear, "
-    "concise, and user-aligned bookmark taxonomy that classifies all of user's "
-    "bookmarks."
-)
+with open("prompts/system prompt.txt", "r") as file:
+   system_prompt = file.read()
 
-greeting_message = (
-    f"[{model}]: Hello! I am your personal bookmark organizer assistant. Type "
-    "/organize to input a bookmark file, and I will generate a proposed "
-    "taxonomy and classification for you. Alternatively, ask me to organize "
-    "your files and I will call it for you!"
-)
+with open("prompts/greeting message.txt", "r") as file:
+    greeting_message = f"[{model}]: " + file.read()
 
-with open("chunk prompt.txt", "r") as file:
+with open("prompts/chunk prompt.txt", "r") as file:
   chunk_prompt = file.read()
 
-with open("final planning prompt.txt", "r") as file:
+with open("prompts/final planning prompt.txt", "r") as file:
   final_taxonomy_prompt = file.read()
 
-with open("stateless loop prompt.txt", "r") as file:
+with open("prompts/stateless loop prompt.txt", "r") as file:
   stateless_loop_prompt = file.read()
 
 messages = [
