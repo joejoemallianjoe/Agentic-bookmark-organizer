@@ -72,7 +72,7 @@ def organize() -> str:
 
     print("[TOOL]: Prompting user for file")
 
-    print("Upload your file. Once it finishes uploading, enter the file path here: ")
+    print("Upload a Netscape HTML file. Once it finishes uploading, enter the file path here: ")
     file_path = input().strip()
 
     try:
