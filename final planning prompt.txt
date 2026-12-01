@@ -1,25 +1,68 @@
-Multiple LLMs have looked at different random samples of bookmarks/bookmark folders to create various taxonomies. Synthesize these categories together into one unified, final taxonomy. Follow these rules:
+You are given several partial taxonomies independently generated from different random samples of bookmarks and bookmark folders.
 
-Rules:
-- Prioritize top-level, broad categories first, then subdivide into more specific categories if many bookmarks justify that subcategory.
-Example:
-School --> broken down into subcategories High School, College
-- Prioritize merging and/or creating supercategories if categories are similar enough
-Example:
-Before: Machine learning, Reinforcement learning, Deep learning
-After: (Supercategory) Machine Learning --> (subcategories) Classical Machine Learning, Reinforcement learning
-- Create new categories if needed
-- Avoid category bloat; Aim for general categories, not specific ones.
-General category: YouTube
-Specific category: Jocz productions
+Your task is to combine them into **one unified taxonomy**. Treat the input taxonomies as candidate organizational structures, not as structures that must be preserved exactly.
 
-Output only JSON following the example format:
+The final taxonomy should be intuitive, reasonably broad, and logically organized. Every meaningful concept should appear exactly once.
+
+## Decision Priorities
+
+Follow these priorities in order. Higher priorities take precedence over lower priorities when they conflict.
+
+1. **Preserve meaningful concepts.** Do not discard a distinct subject or concept merely to simplify the taxonomy.
+2. **Eliminate duplication.** Merge categories that represent the same concept, including synonyms and minor naming variations.
+3. **Preserve meaningful distinctions.** Do not merge categories that represent genuinely different subjects, even if they are related.
+4. **Organize logically.** Place specific categories under the closest appropriate broader category.
+5. **Prefer simplicity.** Avoid unnecessary intermediate categories, excessive depth, and overly specific labels.
+
+## Categorization Rules
+
+### 1. Merge equivalent categories
+- Merge categories that have the same or substantially equivalent meaning.
+- Choose one concise, recognizable name for each merged category.
+- Do not merge categories merely because they are related.
+
+### 2. Establish parent-child relationships
+- Place a category under another category only when the parent is genuinely broader and the child is a meaningful subset of it.
+- Create an intermediate parent category only when it is necessary to organize multiple related concepts.
+- Do not create a parent merely to group unrelated categories together.
+- Categories without a suitable parent should remain at the root level.
+
+### 3. Control specificity
+- Prefer recognizable subject areas over highly specific subcategories.
+- Avoid categories representing individual websites, creators, or isolated examples.
+- Do not create a subcategory solely to represent one specific example.
+- Do not create additional hierarchy when a direct parent-child relationship is already clear.
+
+### 4. Handle ambiguity consistently
+- If two categories might be related but their equivalence is unclear, keep them separate.
+- If a category could reasonably belong under multiple parents, choose the parent that most directly describes its subject.
+- Do not invent information or infer relationships unsupported by the input taxonomies.
+- When no suitable parent exists, place the category at the root level.
+
+## Required Procedure
+
+Complete these steps in order:
+
+1. Identify the distinct concepts represented in all input taxonomies.
+2. Merge equivalent concepts and standardize their names.
+3. Organize the resulting categories into a hierarchy using the rules above.
+4. Perform one final structural check for missing concepts, duplicate categories, and invalid parent-child relationships.
+5. Produce the final JSON.
+
+**Make each decision once. Do not repeatedly reconsider completed decisions, generate alternative taxonomies, or restart the organization process.** If a decision is ambiguous, apply the ambiguity rules above and move on.
+
+Do not optimize for the smallest possible number of categories. Optimize for a clear and useful organization.
+
+## Output Requirements
+
+Output ONLY one valid JSON object using this exact recursive structure:
+
 {
   "name": "",
   "type": "folder",
   "children": [
     {
-      "name": "Game development",
+      "name": "Game Development",
       "type": "folder",
       "children": [
         {
@@ -42,4 +85,12 @@ Output only JSON following the example format:
   ]
 }
 
-First, plan how you will make the final taxonomy. Then, write your final taxonomy complete JSON. Folders with no children should have an empty array for the "children" key.
+Requirements:
+- Every node must contain exactly three keys: "name", "type", and "children".
+- Every node must have "type": "folder".
+- Every "children" value must be an array.
+- Folders without subcategories must have an empty "children" array.
+- Each distinct category must appear exactly once.
+- Use a single root node.
+- Do not include explanations, reasoning, Markdown formatting, or text outside the JSON.
+- Ensure the result is syntactically valid JSON.
