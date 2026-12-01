@@ -32,7 +32,7 @@ Make sure you have the following:
 
 ### 1. **Prepare the Kaggle Environment**
 - Sign in to [Kaggle](https://kaggle.com) and create a **New Notebook**
-- Delete any cells inside your Kaggle notebook
+- Delete any starter code Kaggle puts
 - Switch to GPU T4 X2 accelerator: Go to **Settings** --> **Accelerator** --> **GPU T4 x2**. Note that you need SMS-verification to access Kaggle GPUs. You will get 30 free GPU hours per week as a free user.
 
 ### 2. **Clone the repository and install dependencies & local LLM**
@@ -93,8 +93,8 @@ Once the local LLM has successfully generated an export file, follow these steps
 
 ## Roadmap
 
-- [ ] Pull real-time bookmarks without user needing to upload bookmark file
-- [ ] Add cross-browser compatibility with internal browser format --> intermediate Netscape HTML format --> project-specific yaml
+- [ ] Add cross-browser export compatability
+- [ ] Add cross-browser import compatability 
 - [ ] Automatically replace bookmarks once approved without needing to generate export file
 - [ ] Experiment with shorter/more concise file formats and prompts to save tokens
 - [ ] Add "Uncertain" category to ask user follow-up questions
