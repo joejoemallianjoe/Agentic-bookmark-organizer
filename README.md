@@ -86,7 +86,7 @@ When the application asks you to upload a file and paste its file path, follow t
 * Once it's created, you'll see your new dataset under **DATASETS**. If you don't see your file inside of the data set you made, press the triangle expander button next to it. You should now see the file you uploaded.
 ![Uploading 3](images/uploading3.png)
 * Hover over your file and press the **copy file path** button.![Uploading 4](images/uploading4.png)
-* You have now successfully uploaded a file and obtained its file path.
+* You have now successfully uploaded a file and obtained its file path. Note that the synthesis stage will take some time.
 
 ### 3. **Accessing the export file**
 Once the local LLM has successfully generated an export file, follow these steps to download the export Netscape HTML file.
@@ -96,6 +96,288 @@ Once the local LLM has successfully generated an export file, follow these steps
 * Look for a file named **organized_bookmarks.html**. If you don't see it, you may need to hit the refresh button next to **Agentic-bookmark-organizer** a few times
 * Once it appears, hover over it and click the three dots --> **Download**:
 * You've now successfully downloaded the organized bookmarks!
+
+## Example Usage
+
+**Start the application:**
+```bash
+%run src/main.py
+```
+
+**Input: /organize**
+```text
+Warming up qwen3.5:4b...
+Warmed up qwen3.5:4b!
+Chat started! Type /quit to exit.
+: Hello! I am your personal bookmark organizer assistant. Type /organize to input a bookmark file, and I will 
+generate a proposed taxonomy and classification for you. Alternatively, ask me to organize your files and I will 
+call it for you!
+[User]:  /organize
+[TOOL]: Prompting user for file
+Upload a Netscape HTML file. Once it finishes uploading, enter the file path here: 
+```
+
+**Upload a Netscape HTML file:**
+1. **View** --> **Show sidebar**
+![Uploading file 1](images/uploading1.png)
+2. **Upload** --> **New Dataset**
+![Uploading 2](images/uploading2.png)
+3. **Browse files**, then upload your Netscape HTML file
+4. **Enter a dataset title**
+![alt text](images/exusage1.png)
+5. **Create** --> **Close**
+6. Click the triangle expander button
+![alt text](images/exusage2.png)
+7. Copy file path of uploaded bookmark file
+![alt text](images/exusage3.png)
+
+**Paste file path into CLI:**
+I inputted `/kaggle/input/datasets/ajonejoemallian/my-bookmark-data-yay/favorites_11_13_26 (1).html`
+and `/approve`.
+```
+Upload a Netscape HTML file. Once it finishes uploading, enter the file path here: 
+ /kaggle/input/datasets/ajonejoemallian/my-bookmark-data-yay/favorites_11_13_26 (1).html
+Chunked bookmark data
+Processing chunk 1...
+Processed chunk 1
+Synthesizing final taxonomy
+[TOOL]: Successfully generated final taxonomy.
+Root
+├── Education
+│   ├── Stanford Encyclopedia of Philosophy
+│   ├── Google Scholar
+│   ├── Khan Academy
+│   └── Wolfram Alpha
+├── Google Services
+│   ├── Google
+│   └── Gmail
+├── Chess
+│   ├── Chessable
+│   ├── Chess.com
+│   └── Lichess
+├── Programming
+│   ├── GitHub
+│   ├── Pydantic Docs
+│   ├── Hugging Face
+│   ├── Stack Overflow
+│   ├── Ollama
+│   ├── Python 3 Documentation
+│   └── MDN Web Docs
+├── Reference
+│   └── Wikipedia
+├── Entertainment
+│   ├── Reddit
+│   ├── ESPN
+│   └── YouTube
+├── Shopping and Lifestyle
+│   ├── Amazon
+│   ├── Allrecipes
+│   └── NYT Cooking
+└── Other bookmarks
+[TOOL]: Type /approve to approve the taxonomy, /reject to reject, and /quit to cancel.
+[User]:  /approve
+Classifying bookmarks...
+Classifying bookmark 0/23
+Classified bookmark 0/23
+Classifying bookmark 1/23
+Classified bookmark 1/23
+Classifying bookmark 2/23
+Classified bookmark 2/23
+Classifying bookmark 3/23
+Classified bookmark 3/23
+Classifying bookmark 4/23
+Classified bookmark 4/23
+Classifying bookmark 5/23
+Classified bookmark 5/23
+Classifying bookmark 6/23
+Classified bookmark 6/23
+Classifying bookmark 7/23
+Classified bookmark 7/23
+Classifying bookmark 8/23
+Classified bookmark 8/23
+Classifying bookmark 9/23
+Classified bookmark 9/23
+Classifying bookmark 10/23
+Classified bookmark 10/23
+Classifying bookmark 11/23
+Classified bookmark 11/23
+Classifying bookmark 12/23
+Classified bookmark 12/23
+Classifying bookmark 13/23
+Classified bookmark 13/23
+Classifying bookmark 14/23
+Classified bookmark 14/23
+Classifying bookmark 15/23
+Classified bookmark 15/23
+Classifying bookmark 16/23
+Classified bookmark 16/23
+Classifying bookmark 17/23
+Classified bookmark 17/23
+Classifying bookmark 18/23
+Classified bookmark 18/23
+Classifying bookmark 19/23
+Classified bookmark 19/23
+Classifying bookmark 20/23
+Classified bookmark 20/23
+Classifying bookmark 21/23
+Classified bookmark 21/23
+Classifying bookmark 22/23
+Classified bookmark 22/23
+Classified bookmarks successfully!
+Exporting bookmarks...
+Exported bookmarks successfully to organized_bookmarks.html!
+: I have successfully generated a new taxonomy for your bookmarks! Here's a summary of how they've been organized:
+
+**Root Categories:**
+*   **Education**: Stanford Encyclopedia of Philosophy, Google Scholar, Khan Academy, Wolfram Alpha
+*   **Google Services**: Google, Gmail
+*   **Chess**: Chessable, Chess.com, Lichess
+*   **Programming**: GitHub, Pydantic Docs, Hugging Face, Stack Overflow, Ollama, Python 3 Documentation, MDN Web 
+Docs
+*   **Reference**: Wikipedia
+*   **Entertainment**: Reddit, ESPN, YouTube
+*   **Shopping and Lifestyle**: Amazon, Allrecipes, NYT Cooking
+*   **Other bookmarks**: (Any remaining items)
+
+Your bookmark file has been re-organized using this new taxonomy. The files have also been saved as:
+*   `organized_bookmarks.html`
+```
+
+**Downloading the Netscape HTML file**
+1. Open up /kaggle/working --> Agentic-bookmark-organizer by clicking the triangle expander buttons
+![alt text](images/exusage4_exporting1.png)
+2. Find **organized_bookmarks.html** under Agentic-bookmark-organizer
+- If it's not there, click the **refresh** button next to **Agentic-bookmark-organizer** a few times and wait:
+![alt text](images/exusage5_exporting2.png)
+3. Hover over **organized_bookmarks.html**, click three dots --> **Download**
+![alt text](images/exusage6_exporting3.png)
+
+**Output:**
+organized_bookmarks.html
+```html
+<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
+<TITLE></TITLE>
+<H1></H1>
+<DL><p>
+    <DT><H3>Education</H3>
+    <DL><p>
+        <DT><H3>Stanford Encyclopedia of Philosophy</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Google Scholar</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Khan Academy</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Wolfram Alpha</H3>
+        <DL><p>
+        </DL><p>
+    </DL><p>
+    <DT><H3>Google Services</H3>
+    <DL><p>
+        <DT><H3>Google</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Gmail</H3>
+        <DL><p>
+            <DT><A HREF="https://mail.google.com/">Gmail</A>
+        </DL><p>
+    </DL><p>
+    <DT><H3>Chess</H3>
+    <DL><p>
+        <DT><H3>Chessable</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Chess.com</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Lichess</H3>
+        <DL><p>
+            <DT><A HREF="https://lichess.org/">Lichess</A>
+        </DL><p>
+        <DT><A HREF="https://www.chessable.com/">Chessable</A>
+    </DL><p>
+    <DT><H3>Programming</H3>
+    <DL><p>
+        <DT><H3>GitHub</H3>
+        <DL><p>
+            <DT><A HREF="https://github.com/">GitHub</A>
+        </DL><p>
+        <DT><H3>Pydantic Docs</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Hugging Face</H3>
+        <DL><p>
+            <DT><A HREF="https://huggingface.co/">Hugging Face</A>
+        </DL><p>
+        <DT><H3>Stack Overflow</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>Ollama</H3>
+        <DL><p>
+            <DT><A HREF="https://ollama.com/">Ollama</A>
+        </DL><p>
+        <DT><H3>Python 3 Documentation</H3>
+        <DL><p>
+            <DT><A HREF="https://docs.python.org/3/">Python 3 Documentation</A>
+        </DL><p>
+        <DT><H3>MDN Web Docs</H3>
+        <DL><p>
+        </DL><p>
+    </DL><p>
+    <DT><H3>Reference</H3>
+    <DL><p>
+        <DT><H3>Wikipedia</H3>
+        <DL><p>
+        </DL><p>
+        <DT><A HREF="https://scholar.google.com/">Google Scholar</A>
+        <DT><A HREF="https://www.wolframalpha.com/">Wolfram Alpha</A>
+    </DL><p>
+    <DT><H3>Entertainment</H3>
+    <DL><p>
+        <DT><H3>Reddit</H3>
+        <DL><p>
+            <DT><A HREF="https://www.reddit.com/">Reddit</A>
+        </DL><p>
+        <DT><H3>ESPN</H3>
+        <DL><p>
+        </DL><p>
+        <DT><H3>YouTube</H3>
+        <DL><p>
+            <DT><A HREF="https://www.youtube.com/">YouTube</A>
+        </DL><p>
+    </DL><p>
+    <DT><H3>Shopping and Lifestyle</H3>
+    <DL><p>
+        <DT><H3>Amazon</H3>
+        <DL><p>
+            <DT><A HREF="https://www.amazon.com/">Amazon</A>
+        </DL><p>
+        <DT><H3>Allrecipes</H3>
+        <DL><p>
+            <DT><A HREF="https://www.allrecipes.com/">Allrecipes</A>
+        </DL><p>
+        <DT><H3>NYT Cooking</H3>
+        <DL><p>
+            <DT><A HREF="https://www.nytimes.com/cooking">NYT Cooking</A>
+        </DL><p>
+    </DL><p>
+    <DT><H3>Other bookmarks</H3>
+    <DL><p>
+        <DT><A HREF="https://www.google.com/">Google</A>
+        <DT><A HREF="https://www.khanacademy.org/">Khan Academy</A>
+        <DT><A HREF="https://plato.stanford.edu/">Stanford Encyclopedia of Philosophy</A>
+        <DT><A HREF="https://www.chess.com/">Chess.com</A>
+        <DT><A HREF="https://stackoverflow.com/">Stack Overflow</A>
+        <DT><A HREF="https://developer.mozilla.org/">MDN Web Docs</A>
+        <DT><A HREF="https://docs.pydantic.dev/">Pydantic Docs</A>
+        <DT><A HREF="https://www.espn.com/">ESPN</A>
+        <DT><A HREF="https://en.wikipedia.org/">Wikipedia</A>
+    </DL><p>
+</DL><p>
+```
 
 ## Demo
 
@@ -107,5 +389,5 @@ You can watch the video [here](https://youtu.be/YhqHG0FZ5cs).
 - [ ] Add cross-browser import compatability 
 - [ ] Automatically replace bookmarks once approved without needing to generate export file
 - [ ] Experiment with shorter/more concise file formats and prompts to save tokens
-- [ ] Add "Uncertain" category to ask user follow-up questions
+- [ ] Add follow-up questions for bookmarks placed in an “Other bookmarks” category to clarify classification
 - [ ] Incorporate user responses from rejected plans to guide local LLM when drafting a new plan
