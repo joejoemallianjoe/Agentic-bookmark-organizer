@@ -1,6 +1,5 @@
 # Agentic Bookmark Organizer
 This is a simple agentic bookmark organizer using local LLMs with ollama and Python
-Simple agentic bookmark organizer using local LLMs with ollama and Python
 
 ## The problem
 
