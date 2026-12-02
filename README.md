@@ -8,17 +8,22 @@ I often find a lot of interesting articles, TV shows, tutorial resources, etc. t
 
 ## The goal
 
-The goal of this project is to get an MVP agentic bookmark organizer that can take in bookmark data, process it, and then present a new taxonomy for approval.
+The goal of this project is to get an MVP agentic bookmark organizer that can take:
+- Take bookmark data
+- Process it
+- Create a new taxonomy for approval
+- Once approved, classify all my bookmarks and generate an export file for me.
 
 ## How it works
 
-A local LLM is hooked up to Python using the ollama library. When the Python program is run, there will be an initial greeting message. Here, you can ask it to organize your bookmarks. It will then prompt you to enter your bookmarks file (must be in the Netscape HTML format), process it, brainstorm a new taxonomy, organize your bookmarks, and then present its proposed plan to you. You can then either respond with `/approve` or /`reject` to approve or reject the plan in the terminal line. 
-![Architectural Diagram](docs/Architectural%20Flowchart%20v3.png)
+A local LLM is hooked up to Python using the ollama library. When the Python program is run, there will be an initial greeting message. You can say "organize my bookmarks" or type "/organize" in chat, and the local LLM will call the /organize tool. The /organize tool will ask you to upload your bookmark file and then enter the path to your bookmark file (must be in the Netscape HTML format). Next, the local LLM will process it, brainstorm a new taxonomy, and then present it to youo for approval. You can respond with `/approve` to approve it, `/reject` to reject it, or `/quit` to quit. If you type `/approve`, the local LLM statelessly goes through all of the bookmarks in your file and re-organizes them according to the approved taxonomy. Finally, it will export it to a Netscape HTML file and list the file path for you.
+
+![Architectural Diagram](docs\architectural%20flowchart%20v4.png)
 
 ## Tech Stack
 
 - **Language:** Python
-- **Libraries:** json, bs4, Pydantic, ollama
+- **Libraries:** ollama, json, PyYAML, bookmarks_parser, transformers, pydantic, bkmk, rich
 - **Local LLM:** Qwen3.5:4b
 
 ## Setup
@@ -69,12 +74,14 @@ Once everything is installed, run the application in a new code cell with:
 %run src/main.py
 ```
 
+Note that if you are running this code cell for the first time, the initial warmup stage will take a bit of time due to initialization overhead from loading the model into RAM/VRAM and allocating the KV cache.
+
 ### 2. **Uploading your bookmark file to Kaggle**
 When the application asks you to upload a file and paste its file path, follow these instructions.
 * If your right sidebar is not already open, go to **View** --> **Show sidebar**
 ![Uploading file 1](images/uploading1.png)
 * In the right sidebar, press **Upload** --> **New Dataset**![Uploading 2](images/uploading2.png)
-* Press **Browse Files** and find your bookmark file and upload it
+* Press **Browse Files** and find your bookmark file and upload it. Note that it should be in the **Netscape HTML** format.
 * You'll be prompted to enter a dataset title. Enter whatever you'd like, then press **Create**
 * Once it's created, you'll see your new dataset under **DATASETS**. If you don't see your file inside of the data set you made, press the triangle expander button next to it. You should now see the file you uploaded.
 ![Uploading 3](images/uploading3.png)
