@@ -32,6 +32,7 @@ A local LLM is hooked up to Python using the ollama library. When the Python pro
 Make sure you have the following:
 - An [SMS-verified](https://www.kaggle.com/discussions/general/331276) [Kaggle account](https://www.kaggle.com/account/login?phase=startRegisterTab&returnUrl=%2F) for free GPU access
 - [A fresh Kaggle notebook](https://www.kaggle.com/docs/notebooks)
+- A Netscape HTML file of bookmarks: [Chrome](https://support.google.com/chrome/answer/96816?hl=en) [Microsoft Edge](https://www.microsoft.com/en-us/edge/learning-center/back-up-passwords-favorites?form=MA13I2)
 
 ## Installation
 
