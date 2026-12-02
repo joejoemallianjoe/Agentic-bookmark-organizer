@@ -18,7 +18,7 @@ The goal of this project is to get an MVP agentic bookmark organizer that can ta
 
 A local LLM is hooked up to Python using the ollama library. When the Python program is run, there will be an initial greeting message. You can say "organize my bookmarks" or type "/organize" in chat, and the local LLM will call the /organize tool. The /organize tool will ask you to upload your bookmark file and then enter the path to your bookmark file (must be in the Netscape HTML format). Next, the local LLM will process it, brainstorm a new taxonomy, and then present it to youo for approval. You can respond with `/approve` to approve it, `/reject` to reject it, or `/quit` to quit. If you type `/approve`, the local LLM statelessly goes through all of the bookmarks in your file and re-organizes them according to the approved taxonomy. Finally, it will export it to a Netscape HTML file and list the file path for you.
 
-![Architectural Diagram](docs\architectural%20flowchart%20v4.png)
+![Architectural Diagram](docs/architectural%20flowchart%20v4.png)
 
 ## Tech Stack
 
