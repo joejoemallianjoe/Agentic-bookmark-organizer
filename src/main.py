@@ -85,8 +85,24 @@ def organize() -> str:
         return f"User uploaded file {e.filename} that could not be found: {e}"
     except OSError as e:
         return f"Error while opening file: {e.strerror}"
-    
-    final_taxonomy = generate_final_taxonomy(bookmark_data)
+
+    try:
+        final_taxonomy = generate_final_taxonomy(bookmark_data)
+    except json.JSONDecodeError:
+        # Log it in the messages as well so there is a log from the original source
+        # of what happened so that in the future if I plan to I can add an error-correction feature
+        error_message = ("Error decoding final JSON taxonomy. Likely due to truncation from token overflow "
+                         f"due to {model} generating too many tokens in final synthesis stage.\n"
+                         "Possible Fix: Generate more concise plan in final synthesis stage.")
+
+        messages.append({
+           "role": "tool",
+           "tool_name": "organize",
+           "content": error_message
+        })
+
+        return error_message
+
     rich_representation = create_rich_representation(final_taxonomy)
 
     print("[TOOL]: Successfully generated final taxonomy.")
