@@ -387,7 +387,6 @@ You can watch the video [here](https://youtu.be/YhqHG0FZ5cs).
 
 - [ ] Add cross-browser export compatability
 - [ ] Add cross-browser import compatability 
-- [ ] Automatically replace bookmarks once approved without needing to generate export file
 - [ ] Experiment with shorter/more concise file formats and prompts to save tokens
 - [ ] Add follow-up questions for bookmarks placed in an “Other bookmarks” category to clarify classification
 - [ ] Incorporate user responses from rejected plans to guide local LLM when drafting a new plan
