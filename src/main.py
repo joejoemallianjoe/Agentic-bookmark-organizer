@@ -59,17 +59,6 @@ def organize() -> str:
     export file (Netscape HTML).
     """
 
-    def choice() -> str:
-        while True:
-            option = input("[User]: ").lower()
-
-            if option not in ["/approve", "/reject", "/quit"]:
-                print("Please enter /approve, /reject, or /quit")
-            else:
-                break
-
-        return option
-
     print("[TOOL]: Prompting user for file")
 
     print("Upload a Netscape HTML file. Once it finishes uploading, enter the file path here: ")
@@ -119,7 +108,7 @@ def organize() -> str:
     print("[TOOL]: Type /approve to approve the taxonomy, /reject to reject, and " +
           "/quit to cancel.")
 
-    option = choice()
+    option = choice(["/approve", "/reject", "/quit"])
 
     if option == "/approve":
         print("Classifying bookmarks...")
@@ -186,6 +175,17 @@ available_functions = {
 tools = [organize]
 
 # General functions
+
+def choice(options: list) -> str:
+    while True:
+        option = input("[User]: ").lower()
+
+        if option not in options:
+            print("Please enter any of the following commands: " + ", ".join(options))
+        else:
+            break
+
+    return option
 
 def flatten_bookmarks(bookmark_data, include_type=True, include_folders=True,
                       include_bookmark_names=True):
