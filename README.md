@@ -388,5 +388,5 @@ You can watch the video [here](https://youtu.be/YhqHG0FZ5cs).
 - [ ] Add cross-browser export compatability
 - [ ] Add cross-browser import compatability 
 - [ ] Experiment with shorter/more concise file formats and prompts to save tokens
-- [ ] Add follow-up questions for bookmarks placed in an “Other bookmarks” category to clarify classification
+- [ ] Ask user follow-up questions for bookmarks inside "Other bookmarks" to add context for re-classification
 - [ ] Incorporate user responses from rejected plans to guide local LLM when drafting a new plan
