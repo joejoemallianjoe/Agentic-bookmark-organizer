@@ -56,23 +56,10 @@ def organize() -> str:
     Prompts user for bookmark file (Netscape HTML format), creates
     a taxonomy based on what bookmarks are about, gets user approval,
     re-organizes bookmarks using new taxonomy, and then creates an
-    export file (Netscape HTML).
+    export file.
     """
 
-    def choice() -> str:
-        while True:
-            option = input("[User]: ").lower()
-
-            if option not in ["/approve", "/reject", "/quit"]:
-                print("Please enter /approve, /reject, or /quit")
-            else:
-                break
-
-        return option
-
-    print("[TOOL]: Prompting user for file")
-
-    print("Upload a Netscape HTML file. Once it finishes uploading, enter the file path here: ")
+    print("[TOOL]: Upload a Netscape HTML file. Once it finishes uploading, enter the file path here: ")
     file_path = input().strip()
 
     try:
@@ -119,16 +106,28 @@ def organize() -> str:
     print("[TOOL]: Type /approve to approve the taxonomy, /reject to reject, and " +
           "/quit to cancel.")
 
-    option = choice()
+    option = choice(["/approve", "/reject", "/quit"])
 
     if option == "/approve":
         print("Classifying bookmarks...")
         classified = classify_bookmarks(bookmark_data, final_taxonomy)
         print("Classified bookmarks successfully!")
-        print("Exporting bookmarks...")
-        output_path = export_bookmarks(classified)
-        print(f"Exported bookmarks successfully to {output_path}!")
 
+        print("[TOOL]: Please enter your desired format from the following " + 
+              "list: netscape-html, chrome-json, or /quit to quit.")
+        export_option = choice(["netscape-html", "chrome-json", "/quit"])
+
+        if export_option == "/quit":
+            return "User quit taxonomy generation"
+
+        print("Exporting bookmarks...")
+        
+        if export_option == "netscape-html":
+            output_path = export_netscape_html(classified)
+        elif export_option == "chrome-json":
+            output_path = export_chrome_json(classified)
+        
+        print(f"Exported bookmarks successfully to {output_path}!")
         return f"Successfully classified and exported bookmarks to {output_path}."
     elif option == "/reject":
         return "User rejected proposed taxonomy."
@@ -148,19 +147,19 @@ planning_response_budget = 2000
 final_synthesis_budget = 12000 # Give a generous budget b/c it has hit
                               # this limit in the past when it was 2k
 
-with open("prompts/system prompt.txt", "r") as file:
+with open("system prompt.txt", "r") as file:
    system_prompt = file.read()
 
-with open("prompts/greeting message.txt", "r") as file:
+with open("greeting message.txt", "r") as file:
     greeting_message = f"[{model}]: " + file.read()
 
-with open("prompts/chunk prompt.txt", "r") as file:
+with open("chunk prompt.txt", "r") as file:
   chunk_prompt = file.read()
 
-with open("prompts/final planning prompt.txt", "r") as file:
+with open("final planning prompt.txt", "r") as file:
   final_taxonomy_prompt = file.read()
 
-with open("prompts/stateless loop prompt.txt", "r") as file:
+with open("stateless loop prompt.txt", "r") as file:
   stateless_loop_prompt = file.read()
 
 messages = [
@@ -186,6 +185,17 @@ available_functions = {
 tools = [organize]
 
 # General functions
+
+def choice(options: list) -> str:
+    while True:
+        option = input("[User]: ").lower()
+
+        if option not in options:
+            print("Please enter any of the following commands: " + ", ".join(options))
+        else:
+            break
+
+    return option
 
 def flatten_bookmarks(bookmark_data, include_type=True, include_folders=True,
                       include_bookmark_names=True):
@@ -298,7 +308,44 @@ def classify_bookmarks(bookmark_data, py_final_taxonomy):
 
   return py_final_taxonomy
 
-def export_bookmarks(classified_taxonomy, output_path="organized_bookmarks.html"):
+def export_chrome_json(classified_taxonomy, output_path="organized_bookmarks.json"):
+    data = copy.deepcopy(classified_taxonomy)
+
+    chrome_json_bookmarks = Bookmarks.new()
+    chrome_json_bookmarks.fill_special()
+
+    special_folders = {
+        child.name: child
+        for child in chrome_json_bookmarks.root.children
+    }
+
+    bookmarks = Bookmarks.read(
+        io.StringIO(json.dumps(data)),
+        "bkmk-json"
+    )
+
+    root_folders = {
+        child.name: child
+        for child in bookmarks.root.children
+    }
+
+    special_folders["Other Bookmarks"].children = root_folders["Other bookmarks"].children
+    del root_folders["Other bookmarks"]
+    special_folders["Bookmarks Toolbar"].children.extend(root_folders.values())
+    
+    # Call these methods AFTER moving to avoid needing a second call because
+    # these methods are heavily dependent on the position of the nodes, which
+    # changes after moving folders
+    
+    chrome_json_bookmarks.fill_ids()
+    chrome_json_bookmarks.fill_timestamps()
+    
+    with open(output_path, "w", encoding="utf-8") as f:
+        chrome_json_bookmarks.write(f, "chrome-json")
+
+    return output_path
+
+def export_netscape_html(classified_taxonomy, output_path="organized_bookmarks.html"):
     data = copy.deepcopy(classified_taxonomy)
 
     bookmarks = Bookmarks.new()

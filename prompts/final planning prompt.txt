@@ -55,7 +55,7 @@ Do not optimize for the smallest possible number of categories. Optimize for a c
 
 ## Output Requirements
 
-Output ONLY one valid JSON object using this exact recursive structure:
+Output ONLY one valid JSON object using this example format:
 
 {
   "name": "",
