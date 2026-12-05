@@ -385,7 +385,7 @@ You can watch the video [here](https://youtu.be/YhqHG0FZ5cs).
 
 ## Roadmap
 
-- [ ] Add cross-browser export compatability
+- [x] Add cross-browser export compatability
 - [ ] Add cross-browser import compatability 
 - [ ] Experiment with shorter/more concise file formats and prompts to save tokens
 - [ ] Ask user follow-up questions for bookmarks inside "Other bookmarks" to add context for re-classification
